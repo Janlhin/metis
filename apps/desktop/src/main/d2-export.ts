@@ -38,9 +38,10 @@ export async function exportD2(parent: BrowserWindow, request: D2ExportRequest, 
         let timer: ReturnType<typeof setTimeout> | undefined;
         try {
           await Promise.race([renderer.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Error('D2 이미지 로딩 시간 초과')), 15000); })]);
-          await renderer.webContents.executeJavaScript('Promise.race([document.fonts.ready, new Promise(resolve => setTimeout(resolve, 3000))]).then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))');
+          await renderer.webContents.executeJavaScript('Promise.race([document.fonts.ready, new Promise(resolve => setTimeout(resolve, 3000))]).then(() => undefined)');
           if (request.format === 'pdf') output = await renderer.webContents.printToPDF({ printBackground: true, preferCSSPageSize: false, pageSize: { width: width / 96, height: height / 96 }, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
           else {
+            await renderer.webContents.executeJavaScript('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
             const image = await renderer.webContents.capturePage();
             if (gif) {
               const size = image.getSize(), rgba = image.toBitmap();

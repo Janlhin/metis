@@ -1,6 +1,6 @@
 import { electron } from './test-electron.mjs';
 import executablePath from 'electron';
-import { mkdir, writeFile, readFile, stat } from 'node:fs/promises';
+import { copyFile, mkdir, writeFile, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { uiCommand } from './ui-command.mjs';
@@ -51,6 +51,10 @@ image::assets/pixel.png[첨부 확인,80,40]
 ${Array.from({ length: 35 }, (_, i) => `문단 ${i + 1}. 페이지 나눔 뒤에도 본문과 다이어그램이 정상적으로 표시되는지 확인합니다.\n`).join('\n')}
 `;
 await writeFile(path.join(fixture, 'note.adoc'), source);
+const samples = ['metis-starter', 'd2-demo'];
+for (const name of samples) {
+  await copyFile(path.join(root, 'samples', name + '.adoc'), path.join(fixture, name + '.adoc'));
+}
 const env = { ...process.env, METIS_USER_DATA: path.join(run, 'profile') }; delete env.ELECTRON_RUN_AS_NODE;
 const app = await electron.launch({ executablePath, args: [path.join(root, 'apps/desktop'), '--smoke'], env });
 let page;
@@ -64,7 +68,11 @@ try {
   });
   await writeFile(path.join(fixture, 'assets/pixel.png'), Buffer.from(badge, 'base64'));
   const errors = []; page.on('pageerror', error => errors.push(error.message));
-  await app.evaluate(({ dialog }, fixture) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [fixture] }); dialog.showMessageBoxSync = () => 1; }, fixture);
+  await app.evaluate(({ BrowserWindow, dialog }, fixture) => {
+    BrowserWindow.getAllWindows()[0].showInactive();
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [fixture] });
+    dialog.showMessageBoxSync = () => 1;
+  }, fixture);
   await page.getByRole('button', { name: '폴더 열기', exact: true }).first().click();
   await page.getByRole('button', { name: '≡note.adoc', exact: true }).click();
   await uiCommand(page, '설정');
@@ -93,22 +101,51 @@ try {
   await editor.focus(); await page.keyboard.press('ControlOrMeta+End'); await page.keyboard.insertText('\nPDF unsaved snapshot\n');
   await preview.getByText('PDF unsaved snapshot', { exact: true }).waitFor();
   const output = path.join(run, 'preview.pdf');
-  await app.evaluate(({ dialog }, output) => { dialog.showSaveDialog = async (_parent, options) => {
-    if (options.defaultPath !== 'note.pdf') throw Error('Incorrect default PDF filename');
-    return { canceled: false, filePath: output };
-  }; }, output);
-  await page.getByRole('button', { name: 'PDF 다운로드', exact: true }).click();
-  await page.getByRole('status').filter({ hasText: /^PDF를 저장했습니다\.$/ }).waitFor();
-  const pdf = await readFile(output); assert.equal(pdf.subarray(0, 4).toString(), '%PDF'); assert.ok(pdf.length > 20000);
+  async function saveDocumentPdf(expectedFilename, output) {
+    await app.evaluate(({ dialog }, { expectedFilename, output }) => {
+      dialog.showSaveDialog = async (_parent, options) => {
+        if (options.defaultPath !== expectedFilename) throw Error('Incorrect default PDF filename');
+        return { canceled: false, filePath: output };
+      };
+    }, { expectedFilename, output });
+    const surface = page.locator('.preview-surface:visible');
+    const download = surface.getByRole('button', { name: 'PDF 다운로드', exact: true });
+    await download.click();
+    await download.waitFor();
+    assert.equal(await surface.locator('.preview-toolbar [role="status"]').innerText(), 'PDF를 저장했습니다.', expectedFilename);
+    const pdf = await readFile(output);
+    assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+    assert.ok(pdf.length > 20000);
+  }
+  await saveDocumentPdf('note.pdf', output);
   assert.equal(await preview.locator('details[data-d2-board]').getAttribute('open'), null);
   assert.equal(await readFile(path.join(fixture, 'note.adoc'), 'utf8'), source);
   await app.evaluate(({ dialog }) => { dialog.showSaveDialog = async () => ({ canceled: true }); });
   const saved = (await stat(output)).mtimeMs;
   await page.getByRole('button', { name: 'PDF 다운로드', exact: true }).click();
   await page.getByRole('status').filter({ hasText: /^PDF 저장을 취소했습니다\.$/ }).waitFor();
-  assert.equal((await stat(output)).mtimeMs, saved); assert.deepEqual(errors, []);
+  assert.equal((await stat(output)).mtimeMs, saved);
   await page.screenshot({ path: path.join(run, 'preview.png') });
-  console.log(JSON.stringify({ run, output, checks: ['workspace delay persistence, undo and reset', 'live Mermaid and D2 rendered before PDF', 'unsaved buffer export', 'collapsed D2 detail included without changing preview', 'local attachment image', 'save cancellation'] }, null, 2));
+  for (const name of samples) {
+    await page.getByRole('button', { name: `≡${name}.adoc`, exact: true }).click();
+    await page.getByRole('button', { name: '미리보기', exact: true }).click();
+    const sample = page.locator('.preview-surface:visible').frameLocator('iframe');
+    await sample.locator('.metis-mermaid-output svg').first().waitFor();
+    await sample.locator('.metis-d2-diagram > svg').first().waitFor();
+    assert.equal(await sample.locator('.metis-d2-error, .metis-mermaid-error').count(), 0);
+    await saveDocumentPdf(name + '.pdf', path.join(run, name + '.pdf'));
+  }
+  const boardPdf = path.join(run, 'd2-demo-board.pdf');
+  await app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath });
+  }, boardPdf);
+  const toolbar = page.locator('.preview-surface:visible').frameLocator('iframe').locator('.metis-d2-tools').first();
+  await toolbar.getByRole('button', { name: '다이어그램 다운로드' }).click();
+  await toolbar.getByRole('menuitem', { name: 'PDF', exact: true }).click();
+  await toolbar.locator('[data-d2-export="pdf"]:not([disabled])').waitFor({ state: 'attached' });
+  assert.equal((await readFile(boardPdf)).subarray(0, 5).toString(), '%PDF-');
+  assert.deepEqual(errors, []);
+  console.log(JSON.stringify({ run, output, checks: ['workspace delay persistence, undo and reset', 'live Mermaid and D2 rendered before PDF', 'unsaved buffer export', 'collapsed D2 detail included without changing preview', 'local attachment image', 'save cancellation', 'both bundled samples', 'sample D2 board PDF'] }, null, 2));
 } catch (error) {
   if (page) { console.error((await page.locator('body').innerText()).slice(-4000)); await page.screenshot({ path: path.join(run, 'failed.png') }); }
   throw error;

@@ -30,6 +30,7 @@ export async function inlinePdfAttachments(html: string, read: (url: string) => 
   return html;
 }
 
+// Hidden print windows may never receive animation frames. Wait for the resources used by printToPDF.
 const readyForPrint = `(async () => {
   await document.fonts.ready;
   const images = [...document.images];
@@ -38,7 +39,6 @@ const readyForPrint = `(async () => {
     if (href && !href.startsWith('#')) { const image = new Image(); image.src = href; images.push(image); }
   }
   await Promise.all(images.map(image => image.decode().catch(() => { throw Error('이미지 로딩에 실패했습니다. 미리보기의 이미지를 확인하세요.'); })));
-  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 })()`;
 
 export async function exportPreviewPdf(parent: BrowserWindow, request: PreviewPdfRequest, attachments: Attachments, checkScope: () => void): Promise<{ saved: boolean }> {

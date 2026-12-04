@@ -20,7 +20,7 @@ export function previewPdfHtml(srcDoc: string, customCss: string): string {
     html,body{width:auto!important;min-width:0!important;height:auto!important;overflow:visible!important}
     body{padding:0!important;margin:0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     *,*::before,*::after{animation-play-state:paused!important;transition:none!important}
-    h1,h2,h3,h4,h5,h6{break-after:avoid}p{orphans:3;widows:3}
+    h1,h2,h3,h4,h5,h6,.metis-d2>.title{break-after:avoid}p{orphans:3;widows:3}
     pre{white-space:pre-wrap!important;overflow-wrap:anywhere!important;overflow:visible!important}
     table{max-width:100%!important}img{max-width:100%!important;max-height:245mm;object-fit:contain}
     .metis-d2-board,.metis-mermaid{break-inside:avoid;page-break-inside:avoid}
