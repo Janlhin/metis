@@ -62,20 +62,20 @@ export function ViewSettings({ value, update, appearance, updateAppearance, work
     if (!validFontFamily(draft)) { setFontError(t('글꼴 이름·따옴표·쉼표만 입력하세요.')); return; }
     setFontError(''); changeAppearance({ [kind === 'ui' ? 'uiFontFamily' : 'documentFontFamily']: draft });
   };
-  async function perform(action: () => Promise<void>) { setPending(true); setActionError(''); try { await action(); } catch (error) { setActionError(error instanceof Error ? error.message : '변경을 완료하지 못했습니다. 다시 시도해 주세요.'); } finally { setPending(false); } }
+  async function perform(action: () => Promise<void>) { setPending(true); setActionError(''); try { await action(); } catch (error) { setActionError(error instanceof Error ? error.message : t('변경을 완료하지 못했습니다. 다시 시도해 주세요.')); } finally { setPending(false); } }
   function navigate(next: SettingsCategory, id?: string) { setCategory(next); setQuery(''); setDetail(true); setFocusId(id); content.current?.scrollTo(0, 0); }
   const preset = (font: string, presets: Record<string, string>) => Object.values(presets).includes(font) ? font : 'custom';
   const found = settingsItems.filter(item => { const text = `${t(item.label)} ${item.keywords} ${t(settingsCategories.find(c => c.id === item.category)?.label ?? '')}`.toLocaleLowerCase(); return query.trim().toLocaleLowerCase().split(/\s+/).every(word => text.includes(word)); });
   const resettable = ['layout', 'editor', 'preview'].includes(category);
-  return <DialogShell title="설정" size="large" className={`view-settings ${detail ? 'settings-detail-open' : ''}`} description={workspace ? t('현재 작업 공간 · 변경 즉시 적용') : t('작업 공간을 열면 글꼴과 미리보기 설정을 저장할 수 있습니다.')} close={close} canClose={!pending && !extensionsBusy}
+  return <DialogShell title={t('설정')} size="large" className={`view-settings ${detail ? 'settings-detail-open' : ''}`} description={workspace ? t('현재 작업 공간 · 변경 즉시 적용') : t('작업 공간을 열면 글꼴과 미리보기 설정을 저장할 수 있습니다.')} close={close} canClose={!pending && !extensionsBusy}
     auxiliary={<>{resettable && <button disabled={pending || (!workspace && category !== 'layout')} onClick={resetCategory}>{t('이 범주 기본값 복원')}</button>}<button disabled={!previous || pending} onClick={undo}>{t('직전 변경 되돌리기')}</button></>}
     status={warning || actionError || (pending || extensionsBusy ? t('변경 중…') : t('설정 저장됨 · 변경 즉시 반영'))}>
-    <div className="settings-layout"><nav className="settings-nav" aria-label="설정 카테고리">
-      <label className="settings-search">{t('설정 검색')}<input autoFocus data-dialog-initial-focus disabled={extensionsBusy} type="search" placeholder="항목 이름으로 찾기" value={query} onChange={e => { setQuery(e.target.value); setDetail(false); }} /></label>
+    <div className="settings-layout"><nav className="settings-nav" aria-label={t('설정 카테고리')}>
+      <label className="settings-search">{t('설정 검색')}<input autoFocus data-dialog-initial-focus disabled={extensionsBusy} type="search" placeholder={t('항목 이름으로 찾기')} value={query} onChange={e => { setQuery(e.target.value); setDetail(false); }} /></label>
       {settingsCategories.map(item => <button key={item.id} disabled={extensionsBusy} aria-current={!query && category === item.id ? 'page' : undefined} onClick={() => navigate(item.id)}>{t(item.label)}</button>)}
     </nav><div className="settings-content" ref={content}>
       <button className="settings-back" onClick={() => setDetail(false)}>{t('‹ 설정 카테고리')}</button>
-      {query.trim() ? <section aria-label="설정 검색 결과"><h3>{t('검색 결과')}</h3>{found.length ? found.map(item => <button className="settings-result" key={item.id} onClick={() => navigate(item.category, item.id)}><strong>{t(item.label)}</strong><span>{t(settingsCategories.find(c => c.id === item.category)?.label ?? '')}</span></button>) : <p role="status">{t('일치하는 설정이 없습니다. 패널·글꼴·테마·확장으로 검색하세요.')}</p>}</section> : <>
+      {query.trim() ? <section aria-label={t('설정 검색 결과')}><h3>{t('검색 결과')}</h3>{found.length ? found.map(item => <button className="settings-result" key={item.id} onClick={() => navigate(item.category, item.id)}><strong>{t(item.label)}</strong><span>{t(settingsCategories.find(c => c.id === item.category)?.label ?? '')}</span></button>) : <p role="status">{t('일치하는 설정이 없습니다. 패널·글꼴·테마·확장으로 검색하세요.')}</p>}</section> : <>
       <h3>{t(settingsCategories.find(item => item.id === category)?.label ?? '')}</h3>
       {category === 'layout' && <><p>{t('사이드바는 경계선을 드래그해서도 조절할 수 있습니다.')}</p>
         <fieldset data-setting="language" tabIndex={-1}><legend>{t('화면 언어')}</legend>
@@ -94,7 +94,7 @@ export function ViewSettings({ value, update, appearance, updateAppearance, work
         <div className="font-example" style={{ fontFamily: appearance.documentFontFamily, fontSize: appearance.documentFontSize }}>{t('문서를 읽고, 생각을 연결하세요.')}<br />{t('= 나의 첫 문서')}</div>{fontError && <p role="alert">{fontError}</p>}
       </fieldset>}
       {category === 'preview' && <><fieldset data-setting="preview-delay" tabIndex={-1} disabled={!workspace}><legend>{t('미리보기 갱신')}</legend>
-        <label>{t('갱신 대기 시간: {value}ms', { value: appearance.previewDelayMs })}<input aria-label="미리보기 갱신 대기 시간" type="range" min="200" max="5000" step="100" value={appearance.previewDelayMs} onChange={e => changeAppearance({ previewDelayMs: Number(e.target.value) })} /></label>
+        <label>{t('갱신 대기 시간: {value}ms', { value: appearance.previewDelayMs })}<input aria-label={t('미리보기 갱신 대기 시간')} type="range" min="200" max="5000" step="100" value={appearance.previewDelayMs} onChange={e => changeAppearance({ previewDelayMs: Number(e.target.value) })} /></label>
         <p>{t('마지막 입력 후 기다리는 시간입니다. 200~5,000ms, 기본 800ms. 미리보기가 꺼져 있으면 렌더링하지 않습니다.')}</p>
       </fieldset><fieldset data-setting="preview-align" tabIndex={-1} disabled={!workspace}><legend>{t('편집 위치')}</legend>
         <label><input type="checkbox" checked={appearance.previewAutoAlign} onChange={e => changeAppearance({ previewAutoAlign: e.target.checked })} />{t('미리보기 위치 자동 맞춤')}</label>
