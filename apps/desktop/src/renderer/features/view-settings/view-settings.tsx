@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { PreviewStylesheet } from '@metis/contracts';
-import { supportedLocales, useI18n, type Locale } from '../../shared/i18n';
+import { supportedLocales, useI18n, type LocalePreference } from '../../shared/i18n';
 import { DialogShell } from '../../shared/ui/dialog-shell';
 import { defaultLayout, type WorkspaceLayoutV3 } from '../../shared/model/layout';
 import { defaultAppearance, documentFontPresets, uiFontPresets, validFontFamily, type WorkspaceAppearanceV1 } from '../../shared/model/appearance';
@@ -27,13 +27,13 @@ const settingsItems: { id: string; category: SettingsCategory; label: string; ke
   { id: 'external-editor', category: 'external', label: '외부 편집기', keywords: '실행 파일 연결 도구' }
 ];
 interface Undo { layout?: WorkspaceLayoutV3; appearance?: Partial<WorkspaceAppearanceV1> }
-export function ViewSettings({ value, update, appearance, updateAppearance, workspace, stylesheet, selectStylesheet, reloadStylesheet, clearStylesheet, close, warning, target, extensions, extensionsBusy = false, configureEditor, locale, setLocale }: {
+export function ViewSettings({ value, update, appearance, updateAppearance, workspace, stylesheet, selectStylesheet, reloadStylesheet, clearStylesheet, close, warning, target, extensions, extensionsBusy = false, configureEditor, localePreference, setLocalePreference }: {
   value: WorkspaceLayoutV3; update(value: WorkspaceLayoutV3): void;
   appearance: WorkspaceAppearanceV1; updateAppearance(value: WorkspaceAppearanceV1): void;
   workspace: boolean; stylesheet: PreviewStylesheet;
   selectStylesheet(): Promise<void>; reloadStylesheet(): Promise<void>; clearStylesheet(): Promise<void>;
   close(): void; warning: string; target?: SettingsTarget; extensions?: React.ReactNode; extensionsBusy?: boolean; configureEditor?(): Promise<void>;
-  locale: Locale; setLocale(locale: Locale): void;
+  localePreference: LocalePreference; setLocalePreference(preference: LocalePreference): void;
 }) {
   const { t } = useI18n();
   const [category, setCategory] = useState<SettingsCategory>(target?.category ?? 'layout');
@@ -79,8 +79,8 @@ export function ViewSettings({ value, update, appearance, updateAppearance, work
       <h3>{t(settingsCategories.find(item => item.id === category)?.label ?? '')}</h3>
       {category === 'layout' && <><p>{t('사이드바는 경계선을 드래그해서도 조절할 수 있습니다.')}</p>
         <fieldset data-setting="language" tabIndex={-1}><legend>{t('화면 언어')}</legend>
-          <label>{t('화면 언어')}<select value={locale} onChange={event => setLocale(event.target.value as Locale)}>{supportedLocales.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
-          <p>{t('앱을 다시 시작하지 않아도 바로 적용됩니다.')} {t('번역되지 않은 문구는 원래 언어로 표시됩니다.')}</p>
+          <label>{t('화면 언어')}<select value={localePreference} onChange={event => setLocalePreference(event.target.value as LocalePreference)}>{supportedLocales.map(item => <option key={item.id} value={item.id}>{t(item.label)}</option>)}</select></label>
+          <p>{t('시스템 언어 설정을 따릅니다.')} {t('앱을 다시 시작하지 않아도 바로 적용됩니다.')} {t('번역되지 않은 문구는 원래 언어로 표시됩니다.')}</p>
         </fieldset>
         <fieldset data-setting="left-panel" tabIndex={-1}><legend>{t('좌측 사이드바')}</legend><label><input type="checkbox" checked={value.left.open} onChange={e => changeLayout({ ...value, left: { ...value.left, open: e.target.checked } })} />{t('넓은 창에서 좌측 사이드바 표시')}</label><label>{t('너비 {value}px', { value: value.left.width })}<input type="range" min="240" max="420" step="10" value={value.left.width} onChange={e => changeLayout({ ...value, left: { ...value.left, width: Number(e.target.value) } })} /></label></fieldset>
         <fieldset data-setting="right-panel" tabIndex={-1}><legend>{t('우측 사이드바')}</legend><label><input type="checkbox" checked={value.right.open} onChange={e => changeLayout({ ...value, right: { ...value.right, open: e.target.checked } })} />{t('넓은 창에서 우측 사이드바 표시')}</label><label>{t('너비 {value}px', { value: value.right.width })}<input type="range" min="220" max="420" step="10" value={value.right.width} onChange={e => changeLayout({ ...value, right: { ...value.right, width: Number(e.target.value) } })} /></label></fieldset>

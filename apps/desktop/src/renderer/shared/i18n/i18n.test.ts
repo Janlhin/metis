@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { translate, supportedLocales } from './index';
+import { resolveLocale, translate, supportedLocales } from './index';
 
 describe('i18n', () => {
   it('keeps Korean source strings as the fallback', () => {
@@ -18,7 +18,14 @@ describe('i18n', () => {
     expect(translate('ko', '{missing}', {})).toBe('{missing}');
   });
 
-  it('exposes Korean and Simplified Chinese as selectable locales', () => {
-    expect(supportedLocales.map(item => item.id)).toEqual(['ko', 'zh-CN']);
+  it('resolves system preference from the browser language', () => {
+    expect(resolveLocale('system', 'zh-CN')).toBe('zh-CN');
+    expect(resolveLocale('system', 'zh-TW')).toBe('zh-CN');
+    expect(resolveLocale('system', 'en-US')).toBe('ko');
+    expect(resolveLocale('ko', 'zh-CN')).toBe('ko');
+  });
+
+  it('exposes system default, Korean and Simplified Chinese as selectable preferences', () => {
+    expect(supportedLocales.map(item => item.id)).toEqual(['system', 'ko', 'zh-CN']);
   });
 });
