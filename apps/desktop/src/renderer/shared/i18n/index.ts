@@ -28,6 +28,8 @@ function detectLocale(): Locale {
 
 let currentLocale: Locale = detectLocale();
 
+try { globalThis.document?.documentElement.setAttribute('lang', currentLocale); } catch { /* Non-DOM environments. */ }
+
 export function getLocale(): Locale { return currentLocale; }
 
 export function setLocale(next: Locale): void {
